@@ -56,6 +56,7 @@ splitvox は録音の時点で経路を分けます。相手の声はプロセ�
 - **macOS 26 (Tahoe) 以降** — `CATapDescription.bundleIDs` と SpeechAnalyzer が macOS 26 以降のため
 - Apple Silicon Mac
 - Swift 6.2 以降のツールチェーン（ビルド時）
+- `.app` の作成には、macOS 26 以降のSDKを含む完全版Xcodeが必要です（Command Line Toolsのみは不可）
 
 ## ビルド & 起動
 
@@ -66,7 +67,18 @@ bash scripts/make-app.sh
 open Splitvox.app
 ```
 
-`make-app.sh` は release ビルドの後、`.app` バンドルを生成して署名します。
+`make-app.sh` は release ビルドの後、必要なリソースも含めた `.app` バンドルを生成して署名します。
+配布する際は `Splitvox.app` 全体をコピーしてください。
+パッケージのリソースを `Contents/Resources` から読み込めるよう、アプリ作成時は
+SwiftPMのXcodeビルド経路を使用します。署名または署名検証に失敗した場合は処理を中止します。
+
+ビルド元のリソースに依存せず設定画面が開けることを確認するには、ビルド後に実行します。
+通常の録音アプリは起動せず、別の場所へコピーした `.app` の設定画面を非表示で構築します。
+検証用コピーの識別子を変更して設定を分離し、元のアプリの設定が変わらないことも確認します。
+
+```bash
+bash scripts/check-packaged-settings.sh
+```
 
 ### 署名について
 

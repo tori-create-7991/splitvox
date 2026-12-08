@@ -8,15 +8,26 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 echo "==> Building (release)…"
-swift build -c release
+# Xcode's resource accessor searches Contents/Resources. The native SwiftPM
+# accessor only searches the .app root, where codesign rejects extra contents.
+swift build --build-system xcode -c release
 
-BIN=".build/release/Splitvox"
+BIN_DIR="$(swift build --build-system xcode -c release --show-bin-path)"
+BIN="$BIN_DIR/Splitvox"
+RESOURCE_BUNDLE="$BIN_DIR/KeyboardShortcuts_KeyboardShortcuts.bundle"
 APP="Splitvox.app"
 MACOS="$APP/Contents/MacOS"
+RESOURCES="$APP/Contents/Resources"
+
+if [ ! -d "$RESOURCE_BUNDLE" ]; then
+    echo "Missing required resource bundle: $RESOURCE_BUNDLE" >&2
+    exit 1
+fi
 
 rm -rf "$APP"
-mkdir -p "$MACOS"
+mkdir -p "$MACOS" "$RESOURCES"
 cp "$BIN" "$MACOS/Splitvox"
+cp -R "$RESOURCE_BUNDLE" "$RESOURCES/"
 
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -77,8 +88,10 @@ else
     echo "   One-time fix: Keychain Access → Certificate Assistant → Create a Certificate"
     echo "     Name='$PRIMARY_IDENTITY', Identity Type='Self Signed Root', Type='Code Signing'."
     echo "   Or point SPLITVOX_SIGN_IDENTITY at an identity you already have."
-    codesign --force --sign - "$APP" >/dev/null 2>&1 || true
+    codesign --force --sign - "$APP"
 fi
+
+codesign --verify --strict "$APP"
 
 echo "==> Built $APP"
 echo "    Run with:  open $APP"
