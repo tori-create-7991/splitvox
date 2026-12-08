@@ -1,4 +1,32 @@
 import AppKit
+import SwiftUI
+
+// Exercise the real settings view without starting recording, timers, or hooks.
+// This also lets a relocated .app prove that its resources are self-contained.
+if CommandLine.arguments == [CommandLine.arguments[0], "--probe-settings"] {
+    // KeyboardShortcuts and SettingsView can initialize defaults while rendering.
+    // Only the checker-created copy may run this probe, never the user's app.
+    guard Bundle.main.bundleIdentifier?.hasPrefix(
+        Config.bundleIdentifier + ".settings-probe."
+    ) == true else {
+        fputs("Splitvox: use scripts/check-packaged-settings.sh for an isolated probe.\n", stderr)
+        exit(2)
+    }
+    MainActor.assumeIsolated {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.prohibited)
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 640, height: 800),
+            styleMask: [.titled], backing: .buffered, defer: false
+        )
+        let view = NSHostingView(rootView: SettingsView())
+        window.contentView = view
+        view.layoutSubtreeIfNeeded()
+        _ = view.fittingSize
+        print("settings_view=ok")
+    }
+    exit(0)
+}
 
 // Diagnostics run headless and exit; they must not start the menu bar app.
 if let index = CommandLine.arguments.firstIndex(of: "--probe-detect") {
